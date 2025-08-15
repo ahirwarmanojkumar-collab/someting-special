@@ -1,0 +1,298 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+
+// Cute, single-file React app. TailwindCSS is available in the canvas preview.
+// Deploy anywhere (Netlify, Vercel, GitHub Pages). No external assets required.
+
+const bubbles = new Array(18).fill(0).map((_, i) => ({
+  id: i,
+  size: 24 + Math.round(Math.random() * 80),
+  left: `${Math.round(Math.random() * 100)}%`,
+  delay: Math.random() * 6,
+  duration: 8 + Math.random() * 10,
+  blur: Math.random() > 0.5 ? "blur-sm" : "blur",
+  opacity: 0.15 + Math.random() * 0.2,
+}));
+
+const heartBurst = (root) => {
+  if (!root) return;
+  const hearts = 60;
+  for (let i = 0; i < hearts; i++) {
+    const span = document.createElement("span");
+    span.textContent = ["💖","💜","💗","💞","💘","💓"][i % 6];
+    span.className = "pointer-events-none select-none absolute text-xl";
+    const angle = (Math.PI * 2 * i) / hearts + Math.random() * 0.6;
+    const radius = 30 + Math.random() * 120;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    span.style.transform = `translate(${x}px, ${y}px)`;
+    span.style.transition = `transform 900ms cubic-bezier(.17,.67,.65,1.33), opacity 900ms`;
+    span.style.opacity = "1";
+    root.appendChild(span);
+    requestAnimationFrame(() => {
+      span.style.transform = `translate(${x * 2}px, ${y * 2}px)`;
+      span.style.opacity = "0";
+      setTimeout(() => span.remove(), 950);
+    });
+  }
+};
+
+function FloatingBubbles() {
+  return (
+    <div className="absolute inset-0 -z-10 overflow-hidden">
+      {bubbles.map((b) => (
+        <div
+          key={b.id}
+          className={`absolute rounded-full ${b.blur}`}
+          style={{
+            width: b.size,
+            height: b.size,
+            left: b.left,
+            bottom: -100,
+            background:
+              "radial-gradient(circle at 30% 30%, rgba(255,255,255,.25), rgba(255,255,255,0))",
+            animation: `floatUp ${b.duration}s linear ${b.delay}s infinite`,
+            opacity: b.opacity,
+          }}
+        />
+      ))}
+      <style>{`
+        @keyframes floatUp { from { transform: translateY(0); } to { transform: translateY(-130vh); } }
+      `}</style>
+    </div>
+  );
+}
+
+const CardWrap = ({ children }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 20, scale: 0.98 }}
+    animate={{ opacity: 1, y: 0, scale: 1 }}
+    exit={{ opacity: 0, y: -20 }}
+    transition={{ type: "spring", stiffness: 120, damping: 16 }}
+    className="w-full max-w-md mx-auto"
+  >
+    <div className="rounded-3xl bg-white/10 backdrop-blur-xl border border-white/20 shadow-2xl p-6 md:p-8 text-center">
+      {children}
+    </div>
+  </motion.div>
+);
+
+const StepDots = ({ step, total }) => (
+  <div className="mt-6 flex items-center justify-center gap-2">
+    {Array.from({ length: total }).map((_, i) => (
+      <span
+        key={i}
+        className={`h-1.5 w-6 rounded-full transition-all ${
+          i === step ? "bg-white/90" : "bg-white/30"
+        }`}
+      />
+    ))}
+  </div>
+);
+
+function RunawayButton({ onFailMove }) {
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [level, setLevel] = useState(1);
+  const ref = useRef(null);
+
+  const move = () => {
+    setLevel((n) => Math.min(n + 1, 12));
+    const maxJump = 40 + level * 12; // farther every time
+    const rand = (m) => (Math.random() * 2 - 1) * m;
+    setPos((p) => ({ x: p.x + rand(maxJump), y: p.y + rand(maxJump) }));
+    onFailMove?.();
+  };
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const enter = () => move();
+    const touch = (e) => {
+      e.preventDefault();
+      move();
+    };
+    el.addEventListener("mouseenter", enter);
+    el.addEventListener("touchstart", touch, { passive: false });
+    return () => {
+      el.removeEventListener("mouseenter", enter);
+      el.removeEventListener("touchstart", touch);
+    };
+  }, [level]);
+
+  return (
+    <button
+      ref={ref}
+      onClick={(e) => {
+        e.preventDefault();
+        move(); // never accepts click
+      }}
+      className="relative inline-flex items-center justify-center rounded-full border border-white/30 bg-white/10 backdrop-blur px-5 py-2 text-base font-semibold text-white shadow transition active:scale-95"
+      style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
+    >
+      Still 😡
+    </button>
+  );
+}
+
+export default function CutieLoveApp() {
+  const [step, setStep] = useState(0); // 0..3 questionnaire, 4 final
+  const [name, setName] = useState("Cutieee");
+  const [answer, setAnswer] = useState("");
+  const burstRef = useRef(null);
+  const containerRef = useRef(null);
+
+  const goNext = () => setStep((s) => Math.min(s + 1, 4));
+
+  useEffect(() => {
+    if (step === 4) heartBurst(burstRef.current);
+  }, [step]);
+
+  const bg = useMemo(
+    () => (
+      <div className="absolute inset-0 -z-20 bg-gradient-to-br from-indigo-700 via-fuchsia-600 to-rose-500" />
+    ),
+    []
+  );
+
+  return (
+    <div ref={containerRef} className="min-h-screen relative text-white flex items-center justify-center px-4">
+      {bg}
+      <FloatingBubbles />
+
+      <div className="absolute top-4 left-4 text-xs md:text-sm opacity-80">
+        <span className="px-2 py-1 rounded-full bg-black/20">For my special one 💞</span>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {step === 0 && (
+          <CardWrap key="s0">
+            <motion.div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 shadow-lg">
+              <span className="text-3xl">🐻‍❄️</span>
+            </motion.div>
+            <h1 className="text-2xl md:text-3xl font-extrabold">Hello {name}! 🫶</h1>
+            <p className="mt-2 opacity-90">I have something cute for you… ready?</p>
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <input
+                className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/50"
+                placeholder="Your cute name (optional)"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button onClick={goNext} className="rounded-full bg-white text-fuchsia-700 font-semibold px-6 py-2 shadow hover:shadow-lg transition">
+                >>>>
+              </button>
+            </div>
+            <StepDots step={0} total={5} />
+          </CardWrap>
+        )}
+
+        {step === 1 && (
+          <CardWrap key="s1">
+            <motion.div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 shadow-lg">
+              <span className="text-3xl">🧸</span>
+            </motion.div>
+            <h2 className="text-2xl md:text-3xl font-extrabold">My {name}, still mad? 🤔</h2>
+            <div className="mt-6 flex items-center justify-center gap-4 relative">
+              <button
+                onClick={() => {
+                  goNext();
+                }}
+                className="inline-flex items-center justify-center rounded-full bg-emerald-400 text-emerald-950 font-semibold px-6 py-2 shadow hover:shadow-lg active:scale-95 transition"
+              >
+                Not anymore ❤️
+              </button>
+              <RunawayButton onFailMove={() => {}} />
+            </div>
+            <p className="mt-4 text-xs opacity-80">(Psst… the “Still” button will always run away 😜)</p>
+            <StepDots step={1} total={5} />
+          </CardWrap>
+        )}
+
+        {step === 2 && (
+          <CardWrap key="s2">
+            <motion.div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 shadow-lg">
+              <span className="text-3xl">🤗</span>
+            </motion.div>
+            <h2 className="text-2xl md:text-3xl font-extrabold">Yay! 🥳</h2>
+            <p className="mt-2">Thank you for not being mad, {name}! Now I want to ask you something… 😝💖</p>
+            <button onClick={goNext} className="mt-6 rounded-full bg-white text-fuchsia-700 font-semibold px-6 py-2 shadow hover:shadow-lg transition">>>>>
+            </button>
+            <StepDots step={2} total={5} />
+          </CardWrap>
+        )}
+
+        {step === 3 && (
+          <CardWrap key="s3">
+            <motion.div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 shadow-lg">
+              <span className="text-3xl">🧮</span>
+            </motion.div>
+            <h2 className="text-2xl md:text-3xl font-extrabold">1 + 1 = ? 🤨</h2>
+            <p className="mt-2 opacity-90">Type your answer below</p>
+            <div className="mt-5 flex gap-3 justify-center">
+              <input
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className="w-28 text-center rounded-2xl border border-white/20 bg-white/10 px-4 py-2 text-white text-xl focus:outline-none focus:ring-2 focus:ring-white/50"
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="?"
+              />
+              <button
+                onClick={() => {
+                  if (answer === "2") setStep(4);
+                }}
+                className="rounded-2xl bg-white text-fuchsia-700 font-semibold px-6 py-2 shadow hover:shadow-lg transition"
+              >
+                Submit
+              </button>
+            </div>
+            {answer && answer !== "2" && (
+              <p className="mt-3 text-sm opacity-80">Hint: It’s the cutest even number 😉</p>
+            )}
+            <StepDots step={3} total={5} />
+          </CardWrap>
+        )}
+
+        {step === 4 && (
+          <CardWrap key="s4">
+            <div ref={burstRef} className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 shadow-lg">
+              <span className="text-3xl">🥰</span>
+            </div>
+            <h2 className="text-3xl md:text-4xl font-black tracking-tight">I Love You 1000% 💜</h2>
+            <p className="mt-2 opacity-90">Don’t be mad again, okay? 😍😊💕</p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <a
+                className="rounded-full border border-white/30 bg-white/10 px-5 py-2 text-sm hover:bg-white/20 transition"
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  heartBurst(burstRef.current);
+                }}
+              >
+                More hearts
+              </a>
+              <a
+                className="rounded-full bg-white text-fuchsia-700 font-semibold px-6 py-2 shadow hover:shadow-lg transition"
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setStep(0);
+                }}
+              >
+                Play again
+              </a>
+            </div>
+            <StepDots step={4} total={5} />
+          </CardWrap>
+        )}
+      </AnimatePresence>
+
+      {/* subtle bottom nav-like icons just for vibe */}
+      <div className="fixed bottom-4 inset-x-0 flex justify-center gap-4 opacity-70 text-white/80 text-xl">
+        <span>♡</span>
+        <span>⋆</span>
+        <span>✦</span>
+      </div>
+    </div>
+  );
+}
